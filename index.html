@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jogo de Digitação — Palavras Caindo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0b1020;
+      color: #e8ecff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: min(980px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    .game {
+      position: relative;
+      height: 560px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(1200px 600px at 50% -20%, #1b2a6b 0%, #0b1020 60%);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .chip {
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.10);
+      backdrop-filter: blur(6px);
+      font-weight: 600;
+      font-size: 14px;
+      color: #f3f6ff;
+      white-space: nowrap;
+    }
+
+    .chip b { color: #9ee7ff; }
+
+    .lane {
+      position: absolute;
+      inset: 0;
+      padding: 64px 14px 110px;
+    }
+
+    .ground {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 88px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      opacity: 0.55;
+    }
+
+    .word {
+      position: absolute;
+      top: -40px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #ffffff;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      user-select: none;
+      transform: translateY(0);
+      will-change: transform;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+
+    .word.small { font-size: 14px; }
+    .word.medium { font-size: 16px; }
+    .word.large { font-size: 18px; }
+
+    .word.target {
+      outline: 2px solid rgba(158, 231, 255, 0.9);
+      box-shadow: 0 0 0 4px rgba(158,231,255,0.18), 0 10px 24px rgba(0,0,0,0.25);
+    }
+
+    .word.hit {
+      background: rgba(67, 233, 123, 0.15);
+      border-color: rgba(67, 233, 123, 0.45);
+      color: #c8ffe0;
+    }
+
+    .word.miss {
+      background: rgba(233, 69, 96, 0.18);
+      border-color: rgba(233, 69, 96, 0.55);
+      color: #ffd1d8;
+    }
+
+    .controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      background: linear-gradient(to top, rgba(11,16,32,0.92), rgba(11,16,32,0.20));
+      border-top: 1px solid rgba(255,255,255,0.08);
+      z-index: 6;
+    }
+
+    .input {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      padding: 0 14px;
+      outline: none;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .input::placeholder { color: rgba(255,255,255,0.55); }
+
+    .btn {
+      height: 46px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.10);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 800;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.14); }
+    .btn:active { transform: translateY(0px); }
+
+    .panel {
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 560px;
+    }
+
+    .panel h2 {
+      font-size: 16px;
+      letter-spacing: 0.2px;
+      color: #f3f6ff;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .card {
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+
+    .card .label { font-size: 12px; opacity: 0.8; }
+    .card .value { font-size: 22px; font-weight: 900; margin-top: 4px; color: #9ee7ff; }
+
+    .help {
+      font-size: 13px;
+      line-height: 1.45;
+      color: rgba(243,246,255,0.86);
+      opacity: 0.95;
+    }
+
+    .kbd {
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      border-bottom-width: 3px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      margin: 0 3px;
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255,255,255,0.08);
+      margin: 4px 0;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(0,0,0,0.55);
+      z-index: 10;
+    }
+
+    .modal {
+      width: min(520px, 92%);
+      border-radius: 18px;
+      padding: 18px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(8px);
+      text-align: center;
+      box-shadow: 0 18px 60px rgba(0,0,0,0.45);
+    }
+
+    .modal h1 { font-size: 22px; margin-bottom: 8px; }
+    .modal p { opacity: 0.9; margin-bottom: 12px; }
+    .modal .row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .btn.primary {
+      background: rgba(67,233,123,0.16);
+      border-color: rgba(67,233,123,0.35);
+    }
+    .btn.primary:hover { background: rgba(67,233,123,0.22); }
+    .btn.danger {
+      background: rgba(233,69,96,0.16);
+      border-color: rgba(233,69,96,0.35);
+    }
+    .btn.danger:hover { background: rgba(233,69,96,0.22); }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <div class="game" id="game">
+      <div class="hud">
+        <div class="chip">🏁 Pontos: <b id="hudScore">0</b></div>
+        <div class="chip">❤️ Vidas: <b id="hudLives">5</b></div>
+        <div class="chip">⚡ Nível: <b id="hudLevel">1</b></div>
+      </div>
+
+      <div class="lane" id="lane"></div>
+      <div class="ground"></div>
+
+      <div class="controls">
+        <input id="input" class="input" placeholder="Digite a palavra e aperte Enter..." autocomplete="off" />
+        <button class="btn" id="btnPause">⏸ Pausar</button>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="modal">
+          <h1>⌨️ Palavras Caindo</h1>
+          <p>
+            Digite a palavra antes de ela tocar a linha. <br />
+            <span class="kbd">Enter</span> confirma. <span class="kbd">Esc</span> pausa.
+          </p>
+          <div class="row">
+            <button class="btn primary" id="btnStart">▶ Começar</button>
+            <button class="btn" id="btnHow">❓ Como jogar</button>
+          </div>
+          <div class="divider"></div>
+          <p class="help" id="howText" style="display:none;">
+            • Você perde <b>1 vida</b> quando uma palavra encosta na linha.<br/>
+            • Cada acerto vale pontos; o nível sobe e as palavras caem mais rápido.<br/>
+            • Dica: comece digitando a <b>primeira letra</b> para “mirar” a palavra.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <h2>📊 Painel</h2>
+      <div class="stats">
+        <div class="card">
+          <div class="label">Pontos</div>
+          <div class="value" id="score">0</div>
+        </div>
+        <div class="card">
+          <div class="label">Nível</div>
+          <div class="value" id="level">1</div>
+        </div>
+        <div class="card">
+          <div class="label">Vidas</div>
+          <div class="value" id="lives">5</div>
+        </div>
+        <div class="card">
+          <div class="label">Palavras ativas</div>
+          <div class="value" id="active">0</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="help">
+        <b>Atalhos</b><br/>
+        <span class="kbd">Enter</span> destruir palavra igual ao que você digitou<br/>
+        <span class="kbd">Esc</span> pausar/retomar<br/>
+        <span class="kbd">Tab</span> não é usado (mantém foco no input)<br/><br/>
+        <b>Sugestão</b>: digite parcial para “selecionar” (destacar) a palavra que começa igual ao que você está digitando.
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="help" style="opacity:0.85;">
+        Você pode trocar a lista de palavras no JS (array <code>WORDS</code>) e também aumentar/diminuir dificuldade.
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // ======= Configurações =======
+    const WORDS = [
+      "html", "css", "javascript", "programacao", "senai", "logica", "variavel",
+      "função", "objeto", "array", "loop", "if", "else", "classe", "metodo",
+      "evento", "dom", "frontend", "backend", "api", "json", "teste", "git",
+      "github", "deploy", "node", "react", "vite", "typescript", "canvas",
+      "computador", "internet", "algoritmo", "estrutura", "dados", "fila",
+      "pilha", "busca", "binaria", "complexidade", "bigO"
+    ];
+
+    const GAME = {
+      startLives: 5,
+      baseSpawnMs: 1200,     // intervalo inicial de spawn
+      minSpawnMs: 450,       // limite do intervalo de spawn
+      baseSpeed: 60,         // px/seg inicial
+      speedPerLevel: 12,     // aumento de velocidade por nível
+      scorePerWord: 10,      // pontos base por acerto
+      levelEvery: 120,       // sobe nível a cada X pontos
+      maxWordsOnScreen: 8
+    };
+
+    // ======= Estado =======
+    let running = false;
+    let paused = false;
+
+    let score = 0;
+    let level = 1;
+    let lives = GAME.startLives;
+
+    let lastTime = 0;
+    let spawnTimer = 0; // ms acumulados
+    let words = []; // { id, text, x, y, speed, el }
+
+    // ======= Elementos =======
+    const lane = document.getElementById("lane");
+    const input = document.getElementById("input");
+    const btnPause = document.getElementById("btnPause");
+
+    const overlay = document.getElementById("overlay");
+    const btnStart = document.getElementById("btnStart");
+    const btnHow = document.getElementById("btnHow");
+    const howText = document.getElementById("howText");
+
+    const hudScore = document.getElementById("hudScore");
+    const hudLives = document.getElementById("hudLives");
+    const hudLevel = document.getElementById("hudLevel");
+
+    const scoreEl = document.getElementById("score");
+    const levelEl = document.getElementById("level");
+    const livesEl = document.getElementById("lives");
+    const activeEl = document.getElementById("active");
+
+    // ======= Util =======
+    const rand = (min, max) => Math.random() * (max - min) + min;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    function clamp(n, min, max) {
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function normalizeText(s) {
+      // normaliza para comparar sem acento e case-insensitive
+      return (s || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function updateUI() {
+      hudScore.textContent = score;
+      hudLives.textContent = lives;
+      hudLevel.textContent = level;
+
+      scoreEl.textContent = score;
+      levelEl.textContent = level;
+      livesEl.textContent = lives;
+      activeEl.textContent = words.length;
+    }
+
+    function computeLevel() {
+      const newLevel = Math.floor(score / GAME.levelEvery) + 1;
+      level = Math.max(1, newLevel);
+    }
+
+    function currentSpawnMs() {
+      // quanto maior o nível, menor o intervalo (mais palavras)
+      const spawn = GAME.baseSpawnMs - (level - 1) * 70;
+      return clamp(spawn, GAME.minSpawnMs, GAME.baseSpawnMs);
+    }
+
+    function currentSpeed() {
+      return GAME.baseSpeed + (level - 1) * GAME.speedPerLevel;
+    }
+
+    function laneWidth() {
+      return lane.clientWidth;
+    }
+
+    function laneHeight() {
+      return lane.clientHeight;
+    }
+
+    // ======= Palavras =======
+    let seqId = 1;
+
+    function createWord() {
+      if (words.length >= GAME.maxWordsOnScreen) return;
+
+      const text = pick(WORDS);
+      const el = document.createElement("div");
+      el.className = "word " + (text.length <= 5 ? "large" : text.length <= 9 ? "medium" : "small");
+      el.textContent = text;
+
+      lane.appendChild(el);
+
+      // calcular largura após inserir
+      const w = el.getBoundingClientRect().width;
+      const x = rand(0, Math.max(0, laneWidth() - w));
+      const y = -40;
+      const speed = currentSpeed() * rand(0.85, 1.18);
+
+      const word = { id: seqId++, text, x, y, speed, el, width: w, dead: false };
+      words.push(word);
+      positionWord(word);
+      updateUI();
+    }
+
+    function positionWord(word) {
+      word.el.style.transform = `translate(${word.x}px, ${word.y}px)`;
+    }
+
+    function removeWord(word) {
+      word.el.remove();
+      words = words.filter(w => w.id !== word.id);
+      updateUI();
+    }
+
+    function highlightTargets() {
+      const typed = normalizeText(input.value);
+      words.forEach(w => w.el.classList.remove("target"));
+
+      if (!typed) return;
+
+      // destaca a palavra mais "alta" (mais perto do chão) que comece com o que foi digitado
+      const candidates = words
+        .filter(w => normalizeText(w.text).startsWith(typed))
+        .sort((a, b) => b.y - a.y);
+
+      if (candidates[0]) candidates[0].el.classList.add("target");
+    }
+
+    // ======= Mecânica =======
+    function loseLife(word) {
+  // ✅ impede perder múltiplas vidas com a mesma palavra
+  if (word.dead) return;
+  word.dead = true;
+
+  lives -= 1;
+  word.el.classList.add("miss");
+  updateUI();
+
+  // remove logo em seguida (ou pode manter o delay pequeno)
+  setTimeout(() => removeWord(word), 120);
+
+  if (lives <= 0) {
+    gameOver();
+  }
+}
+
+    function scoreHit(word) {
+  // ✅ impede duplicar pontos se algo tentar acertar duas vezes
+  if (word.dead) return;
+  word.dead = true;
+
+  const bonus = Math.max(0, 6 - Math.min(6, word.text.length));
+  score += GAME.scorePerWord + bonus;
+  computeLevel();
+
+  word.el.classList.add("hit");
+  updateUI();
+
+  setTimeout(() => removeWord(word), 90);
+}
+
+    function checkTypedMatch() {
+      const typedRaw = input.value;
+      const typed = normalizeText(typedRaw);
+      if (!typed) return;
+
+      // match exato (sem acento)
+      const match = words.find(w => normalizeText(w.text) === typed);
+
+      if (match) {
+        scoreHit(match);
+        input.value = "";
+        highlightTargets();
+      } else {
+        // opcional: feedback leve de erro
+        input.animate(
+          [{ transform: "translateX(0px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(0px)" }],
+          { duration: 160 }
+        );
+      }
+    }
+
+    // ======= Loop principal =======
+    function tick(ts) {
+      if (!running) return;
+
+      if (!lastTime) lastTime = ts;
+      const dt = (ts - lastTime) / 1000; // segundos
+      lastTime = ts;
+
+      if (!paused) {
+        // spawn
+        spawnTimer += dt * 1000;
+        const spawnMs = currentSpawnMs();
+        while (spawnTimer >= spawnMs) {
+          spawnTimer -= spawnMs;
+          createWord();
+        }
+
+        // mover palavras
+        const groundY = laneHeight() - 12; // perto da linha
+        for (const w of [...words]) {
+        if (w.dead) continue;
+
+          w.y += w.speed * dt;
+          positionWord(w);
+
+          if (w.y >= groundY) {
+            loseLife(w);
+          }
+        }
+
+        highlightTargets();
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // ======= Controle =======
+    function startGame() {
+      // reset
+      running = true;
+      paused = false;
+      score = 0;
+      level = 1;
+      lives = GAME.startLives;
+      spawnTimer = 0;
+      lastTime = 0;
+
+      // limpar palavras existentes
+      words.forEach(w => w.el.remove());
+      words = [];
+
+      overlay.style.display = "none";
+      btnPause.textContent = "⏸ Pausar";
+      input.disabled = false;
+      input.value = "";
+      input.focus();
+
+      updateUI();
+      requestAnimationFrame(tick);
+    }
+
+    function togglePause(force) {
+      if (!running) return;
+      paused = typeof force === "boolean" ? force : !paused;
+      btnPause.textContent = paused ? "▶ Retomar" : "⏸ Pausar";
+      if (!paused) input.focus();
+    }
+
+    function gameOver() {
+      running = false;
+      paused = false;
+
+      // overlay final
+      overlay.style.display = "grid";
+      howText.style.display = "none";
+
+      overlay.querySelector("h1").textContent = "💀 Game Over";
+      overlay.querySelector("p").innerHTML =
+        `Sua pontuação: <b>${score}</b><br/>Nível alcançado: <b>${level}</b>`;
+
+      const row = overlay.querySelector(".row");
+      row.innerHTML = `
+        <button class="btn primary" id="btnRestart">↻ Jogar de novo</button>
+        <button class="btn danger" id="btnClose">✖ Fechar</button>
+      `;
+
+      document.getElementById("btnRestart").onclick = () => {
+        // restaurar título e texto base para próxima vez
+        overlay.querySelector("h1").textContent = "⌨️ Palavras Caindo";
+        overlay.querySelector("p").innerHTML =
+          `Digite a palavra antes de ela tocar a linha. <br />
+           <span class="kbd">Enter</span> confirma. <span class="kbd">Esc</span> pausa.`;
+        row.innerHTML = `
+          <button class="btn primary" id="btnStart">▶ Começar</button>
+          <button class="btn" id="btnHow">❓ Como jogar</button>
+        `;
+        // rebind
+        document.getElementById("btnStart").onclick = startGame;
+        document.getElementById("btnHow").onclick = () => {
+          howText.style.display = howText.style.display === "none" ? "block" : "none";
+        };
+        startGame();
+      };
+
+      document.getElementById("btnClose").onclick = () => {
+        // apenas pausa o jogo (já parou), mantém overlay
+      };
+    }
+
+    // ======= Eventos =======
+    btnStart.addEventListener("click", startGame);
+
+    btnHow.addEventListener("click", () => {
+      howText.style.display = howText.style.display === "none" ? "block" : "none";
+    });
+
+    btnPause.addEventListener("click", () => togglePause());
+
+    input.addEventListener("input", highlightTargets);
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!running) return;
+        if (paused) return;
+        checkTypedMatch();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!running) return;
+        togglePause();
+      }
+    });
+
+    // evitar perder foco no input
+    document.addEventListener("click", () => {
+      if (running && !paused) input.focus();
+    });
+
+    // UI inicial
+    updateUI();
+  </script>
+</body>
+</html>
